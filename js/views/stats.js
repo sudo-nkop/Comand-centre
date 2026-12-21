@@ -3,6 +3,25 @@ import { formatDuration, getLastNDays, getDayLabel, startOfDay } from '../utils.
 
 let charts = {};
 
+// Chart colours come from the active theme's CSS variables, so charts match
+// whichever theme and mode is selected.
+function themeColors() {
+  const css = getComputedStyle(document.documentElement);
+  const v = name => css.getPropertyValue(name).trim();
+  return {
+    accent: v('--accent'), signal: v('--signal'),
+    green: v('--green'), yellow: v('--yellow'), red: v('--red'),
+    text: v('--text-secondary'), grid: v('--border'), card: v('--bg-card')
+  };
+}
+
+function alpha(hex, a) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
 export function renderStats() {
   const { todos, goals } = store.data;
 
@@ -19,8 +38,6 @@ export function renderStats() {
   const todayDone = todos.filter(t => t.completed && t.completedAt >= todayTs).length;
 
   return `
-    <div class="section-header"><h2 class="section-title">Stats Board</h2></div>
-
     <div class="stats-grid" style="margin-bottom:24px">
       <div class="stat-card">
         <div class="stat-label">Total Tasks</div>
@@ -34,12 +51,12 @@ export function renderStats() {
       </div>
       <div class="stat-card">
         <div class="stat-label">Total Time Tracked</div>
-        <div class="stat-value" style="color:var(--cyan)">${formatDuration(totalTime)}</div>
+        <div class="stat-value" style="color:var(--signal)">${formatDuration(totalTime)}</div>
         <div class="stat-trend">across all tasks</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Current Streak</div>
-        <div class="stat-value" style="color:var(--yellow)">${streak}</div>
+        <div class="stat-value">${streak}</div>
         <div class="stat-trend">days in a row</div>
       </div>
       <div class="stat-card">
@@ -87,14 +104,11 @@ export function mountStats() {
   Object.values(charts).forEach(c => c.destroy());
   charts = {};
 
-  const chartDefaults = {
-    color: '#94a3b8',
-    font: { family: 'Inter' }
-  };
-  Chart.defaults.color = chartDefaults.color;
-  Chart.defaults.font.family = chartDefaults.font.family;
+  const c = themeColors();
+  Chart.defaults.color = c.text;
+  Chart.defaults.font.family = 'Inter';
 
-  const gridColor = 'rgba(255,255,255,0.05)';
+  const gridColor = c.grid;
   const days = getLastNDays(7);
   const labels = days.map(getDayLabel);
 
@@ -111,8 +125,8 @@ export function mountStats() {
       datasets: [{
         label: 'Tasks Completed',
         data: completionsData,
-        backgroundColor: 'rgba(124,58,237,0.6)',
-        borderColor: '#7c3aed',
+        backgroundColor: alpha(c.accent, 0.75),
+        borderColor: c.accent,
         borderWidth: 1,
         borderRadius: 6
       }]
@@ -146,11 +160,11 @@ export function mountStats() {
       datasets: [{
         label: 'Minutes',
         data: timeData,
-        borderColor: '#06b6d4',
-        backgroundColor: 'rgba(6,182,212,0.1)',
+        borderColor: c.signal,
+        backgroundColor: alpha(c.signal, 0.12),
         fill: true,
         tension: 0.4,
-        pointBackgroundColor: '#06b6d4',
+        pointBackgroundColor: c.signal,
         pointRadius: 4
       }]
     },
@@ -177,9 +191,9 @@ export function mountStats() {
       labels: ['High', 'Medium', 'Low'],
       datasets: [{
         data: [priorityCounts.high, priorityCounts.medium, priorityCounts.low],
-        backgroundColor: ['rgba(239,68,68,0.8)', 'rgba(245,158,11,0.8)', 'rgba(16,185,129,0.8)'],
-        borderColor: ['#ef4444', '#f59e0b', '#10b981'],
-        borderWidth: 1
+        backgroundColor: [c.red, c.yellow, c.green],
+        borderColor: c.card,
+        borderWidth: 2
       }]
     },
     options: {
@@ -202,10 +216,8 @@ export function mountStats() {
       datasets: [{
         label: 'Progress %',
         data: goalProgress.length ? goalProgress : [0],
-        backgroundColor: goalProgress.map(p =>
-          p === 100 ? 'rgba(16,185,129,0.7)' : 'rgba(167,139,250,0.7)'
-        ),
-        borderColor: goalProgress.map(p => p === 100 ? '#10b981' : '#a78bfa'),
+        backgroundColor: goalProgress.map(p => alpha(p === 100 ? c.green : c.accent, 0.75)),
+        borderColor: goalProgress.map(p => p === 100 ? c.green : c.accent),
         borderWidth: 1,
         borderRadius: 6
       }]

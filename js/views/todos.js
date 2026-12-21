@@ -29,8 +29,7 @@ export function renderTodos() {
   });
 
   return `
-    <div class="section-header">
-      <h2 class="section-title">To-Do List</h2>
+    <div class="section-header section-header--actions">
       <button class="btn btn-primary" id="add-todo-btn">
         <i data-lucide="plus"></i> Add Task
       </button>

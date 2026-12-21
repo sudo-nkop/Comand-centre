@@ -29,12 +29,10 @@ class App {
 
   init() {
     store.load();
-    this._applyStyle(store.data.settings.style || 'ai');
     this._applyMode(store.data.settings.mode  || 'dark');
     this._setupNav();
     this._setupModal();
     this._setupSyncBtn();
-    this._setupStyleSelector();
     this._setupModeToggle();
 
     const hash = window.location.hash.slice(1);
@@ -50,6 +48,7 @@ class App {
       }
     });
 
+    this._started = true;
     this.render();
     this._updateTimerWidget();
   }
@@ -137,33 +136,10 @@ class App {
     });
   }
 
-  _applyStyle(style) {
-    const active = style || 'ai';
-    document.documentElement.setAttribute('data-theme', active);
-    document.querySelectorAll('.style-btn').forEach(btn => {
-      const isActive = btn.dataset.style === active;
-      const color = btn.dataset.color || '#fff';
-      btn.classList.toggle('active', isActive);
-      if (isActive) {
-        btn.style.borderColor = color;
-        btn.style.color = color;
-        btn.style.background = color + '22';
-      } else {
-        btn.style.borderColor = '';
-        btn.style.color = '';
-        btn.style.background = '';
-      }
-    });
-  }
-
-  _setupStyleSelector() {
-    document.querySelectorAll('.style-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const style = btn.dataset.style;
-        store.setSetting('style', style);
-        this._applyStyle(style);
-      });
-    });
+  // Charts read their colours from CSS variables when they are drawn, so the
+  // stats view is redrawn whenever light/dark mode changes.
+  _refreshThemedView() {
+    if (this._started && currentView === 'stats') this.render();
   }
 
   _setupModeToggle() {
@@ -186,6 +162,7 @@ class App {
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
     if (btn) btn.title = m === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    this._refreshThemedView();
   }
 
   _updateTimerWidget() {
@@ -203,7 +180,7 @@ class App {
     const todo = todos.find(t => t.id === activeTimer.todoId);
     widget.style.display = 'flex';
     widget.innerHTML = `
-      <i data-lucide="timer" style="width:16px;height:16px;color:var(--cyan);flex-shrink:0"></i>
+      <i data-lucide="timer" style="width:16px;height:16px;color:var(--signal);flex-shrink:0"></i>
       <span class="timer-task-name">${todo ? todo.title.slice(0, 30) + (todo.title.length > 30 ? '…' : '') : 'Task'}</span>
       <span class="timer-display" id="widget-timer-display">${formatDuration(Date.now() - activeTimer.startTime)}</span>
       <button class="btn-icon timer-stop-btn" id="widget-stop-btn" title="Stop timer">

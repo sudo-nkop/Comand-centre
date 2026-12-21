@@ -20,8 +20,7 @@ export function renderGoals() {
   const completed = goals.filter(g => g.progress === 100);
 
   return `
-    <div class="section-header">
-      <h2 class="section-title">Goals</h2>
+    <div class="section-header section-header--actions">
       <button class="btn btn-primary" id="add-goal-btn"><i data-lucide="plus"></i> Add Goal</button>
     </div>
 
