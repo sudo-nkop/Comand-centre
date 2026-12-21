@@ -6,35 +6,35 @@
 /* ── Design Tokens ─────────────────────────────────────────── */
 :root {
   /* Backgrounds */
-  --bg-primary:   #0f0c1d;
-  --bg-secondary: #141128;
-  --bg-card:      #1b1734;
-  --bg-hover:     #262047;
+  --bg-primary:   #1a1310;
+  --bg-secondary: #1f1713;
+  --bg-card:      #261d18;
+  --bg-hover:     #33271f;
 
   /* Accent palette */
-  --accent:       #7b5cff;
-  --accent-light: #b3a1ff;
-  --accent-glow:  rgba(123, 92, 255, 0.18);
+  --accent:       #e07a55;
+  --accent-light: #eb9677;
+  --accent-glow:  rgba(224, 122, 85, 0.16);
 
   /* Signal: the colour that belongs to time tracking */
-  --signal:      #ffc24b;
-  --signal-soft: rgba(255, 194, 75, 0.12);
-  --on-accent:   #ffffff;
-  --overlay:     rgba(8, 6, 18, 0.72);
+  --signal:      #a3b26a;
+  --signal-soft: rgba(163, 178, 106, 0.13);
+  --on-accent:   #1a1310;
+  --overlay:     rgba(10, 7, 5, 0.72);
 
   /* Semantic colours */
-  --green:  #4ade9a;
-  --yellow: #ff9e64;
-  --red:    #ff6b81;
+  --green:  #86c08f;
+  --yellow: #e6b45a;
+  --red:    #ff7f8a;
 
   /* Text */
-  --text-primary:   #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted:     #475569;
+  --text-primary:   #f1e6da;
+  --text-secondary: #c2b2a3;
+  --text-muted:     #8f7d6e;
 
   /* Borders */
-  --border:        rgba(255, 255, 255, 0.06);
-  --border-bright: rgba(255, 255, 255, 0.12);
+  --border:        rgba(241, 230, 218, 0.07);
+  --border-bright: rgba(241, 230, 218, 0.14);
 
   /* Layout */
   --sidebar-width: 240px;
@@ -45,7 +45,7 @@
   --radius-lg: 16px;
 
   /* Elevation */
-  --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow: 0 6px 28px rgba(0, 0, 0, 0.55);
 
   /* Motion */
   --transition: all 0.2s ease;
@@ -1514,180 +1514,62 @@ body, #sidebar, #main, .card, .btn, .input, .textarea,
 }
 
 /* ══════════════════════════════════════════════════════════════
-   THEME × MODE COMBINATIONS  (6 total)
+   PALETTE: ARCILLA Y OLIVA (light + dark)
    ══════════════════════════════════════════════════════════════ */
 
-/* Every theme has two colours of its own:
-     --accent  the theme's identity (buttons, selection, goals, progress)
-     --signal  reserved for time tracking (timers, time stats, time chart)
-   Semantic colours (--green / --yellow / --red) are tuned per surface so
-   priority badges keep their contrast in both modes. */
+/* Arcilla y oliva: clay + olive, in light and dark.
+     --accent  clay: buttons, selection, goals, progress, charts
+     --signal  olive: reserved for time tracking (timers, time stats, time chart)
+   Base colours (background, text, clay, olive) are the palette's own values;
+   the in-between surfaces, borders and muted text are mixed from them.
+   Priority colours are tuned so "high" stays distinct from clay. */
 
-/* ── AI Dark: ultraviolet + solar ─────────────────────────────── */
-[data-theme="ai"][data-mode="dark"] {
-  --bg-primary:     #0f0c1d;
-  --bg-secondary:   #141128;
-  --bg-card:        #1b1734;
-  --bg-hover:       #262047;
-  --accent:         #7b5cff;
-  --accent-light:   #b3a1ff;
-  --accent-glow:    rgba(123, 92, 255, 0.18);
+/* ── Light ────────────────────────────────────────────────────── */
+[data-mode="light"] {
+  --bg-primary:     #f3ede4;
+  --bg-secondary:   #ebe3d6;
+  --bg-card:        #fbf8f3;
+  --bg-hover:       #e6dccd;
+  --accent:         #c4502c;
+  --accent-light:   #a9411f;
+  --accent-glow:    rgba(196, 80, 44, 0.10);
   --on-accent:      #ffffff;
-  --signal:         #ffc24b;
-  --signal-soft:    rgba(255, 194, 75, 0.12);
-  --text-primary:   #eeeafe;
-  --text-secondary: #aaa3cc;
-  --text-muted:     #7a73a0;
-  --border:         rgba(179, 161, 255, 0.08);
-  --border-bright:  rgba(179, 161, 255, 0.16);
-  --shadow:         0 6px 28px rgba(5, 3, 15, 0.55);
-  --overlay:        rgba(8, 6, 18, 0.72);
-  --green:  #4ade9a;
-  --yellow: #ff9e64;
-  --red:    #ff6b81;
+  --signal:         #6b7a3a;
+  --signal-soft:    rgba(107, 122, 58, 0.14);
+  --text-primary:   #2a1d17;
+  --text-secondary: #5c4a3f;
+  --text-muted:     #85715f;
+  --border:         rgba(42, 29, 23, 0.10);
+  --border-bright:  rgba(42, 29, 23, 0.18);
+  --shadow:         0 2px 14px rgba(42, 29, 23, 0.07);
+  --overlay:        rgba(42, 29, 23, 0.35);
+  --green:  #3f7d4e;
+  --yellow: #9a6510;
+  --red:    #b0283f;
 }
 
-/* ── AI Light ─────────────────────────────────────────────────── */
-[data-theme="ai"][data-mode="light"] {
-  --bg-primary:     #f6f4ff;
-  --bg-secondary:   #efebff;
-  --bg-card:        #ffffff;
-  --bg-hover:       #e7e1ff;
-  --accent:         #5b3df5;
-  --accent-light:   #4a2ee0;
-  --accent-glow:    rgba(91, 61, 245, 0.10);
-  --on-accent:      #ffffff;
-  --signal:         #a15c00;
-  --signal-soft:    rgba(255, 176, 32, 0.16);
-  --text-primary:   #1a1433;
-  --text-secondary: #4e4670;
-  --text-muted:     #7f77a0;
-  --border:         rgba(74, 46, 224, 0.10);
-  --border-bright:  rgba(74, 46, 224, 0.20);
-  --shadow:         0 2px 14px rgba(74, 46, 224, 0.08);
-  --overlay:        rgba(26, 20, 51, 0.35);
-  --green:  #0f7a57;
-  --yellow: #b84f0a;
-  --red:    #cc2f4f;
-}
-
-/* ── Finance Dark: ledger green + brass ───────────────────────── */
-[data-theme="finance"][data-mode="dark"] {
-  --bg-primary:     #0a1512;
-  --bg-secondary:   #0e1c18;
-  --bg-card:        #13241f;
-  --bg-hover:       #1b302a;
-  --accent:         #2bb673;
-  --accent-light:   #6edba4;
-  --accent-glow:    rgba(43, 182, 115, 0.15);
-  --on-accent:      #04140d;
-  --signal:         #dcb560;
-  --signal-soft:    rgba(220, 181, 96, 0.12);
-  --text-primary:   #e8f1ec;
-  --text-secondary: #9db5aa;
-  --text-muted:     #6a8579;
-  --border:         rgba(110, 219, 164, 0.08);
-  --border-bright:  rgba(110, 219, 164, 0.15);
-  --shadow:         0 6px 28px rgba(0, 8, 5, 0.55);
-  --overlay:        rgba(3, 10, 8, 0.72);
-  --green:  #4cd08a;
-  --yellow: #eba341;
-  --red:    #f0716a;
-}
-
-/* ── Finance Light ────────────────────────────────────────────── */
-[data-theme="finance"][data-mode="light"] {
-  --bg-primary:     #f2f5f0;
-  --bg-secondary:   #e8eee6;
-  --bg-card:        #ffffff;
-  --bg-hover:       #dfe8dc;
-  --accent:         #17804f;
-  --accent-light:   #136b42;
-  --accent-glow:    rgba(23, 128, 79, 0.10);
-  --on-accent:      #ffffff;
-  --signal:         #85600f;
-  --signal-soft:    rgba(201, 152, 46, 0.16);
-  --text-primary:   #0f2219;
-  --text-secondary: #3e5a4c;
-  --text-muted:     #6f8579;
-  --border:         rgba(19, 107, 66, 0.11);
-  --border-bright:  rgba(19, 107, 66, 0.21);
-  --shadow:         0 2px 14px rgba(15, 34, 25, 0.07);
-  --overlay:        rgba(15, 34, 25, 0.35);
-  --green:  #17804f;
-  --yellow: #a8530a;
-  --red:    #c2362f;
-}
-
-/* ── Content shared (layout overrides regardless of mode) ────── */
-[data-theme="content"] {
-  --radius:    4px;
-  --radius-sm: 2px;
-  --radius-lg: 6px;
-}
-
-[data-theme="content"] .card {
-  border-left: 2px solid var(--border-bright);
-  border-top: none;
-  border-right: none;
-  border-bottom: none;
-  border-radius: 0 4px 4px 0;
-}
-
-[data-theme="content"] .nav-item.active {
-  border-left: 2px solid var(--accent);
-  border-radius: 0 2px 2px 0;
-  padding-left: 10px;
-  background-color: var(--accent-glow);
-  color: var(--text-primary);
-}
-
-/* ── Content Dark: graphite + blue pencil ─────────────────────── */
-[data-theme="content"][data-mode="dark"] {
-  --bg-primary:     #131416;
-  --bg-secondary:   #17181b;
-  --bg-card:        #1d1f23;
-  --bg-hover:       #272a30;
-  --accent:         #3d63ff;
-  --accent-light:   #91a7ff;
-  --accent-glow:    rgba(61, 99, 255, 0.16);
-  --on-accent:      #ffffff;
-  --signal:         #eedc5b;
-  --signal-soft:    rgba(238, 220, 91, 0.10);
-  --text-primary:   #ecedef;
-  --text-secondary: #a3a7ae;
-  --text-muted:     #70757e;
-  --border:         rgba(255, 255, 255, 0.06);
-  --border-bright:  rgba(255, 255, 255, 0.11);
-  --shadow:         0 4px 24px rgba(0, 0, 0, 0.6);
-  --overlay:        rgba(10, 11, 12, 0.72);
-  --green:  #5bd19a;
-  --yellow: #f0b45a;
-  --red:    #ff7a7a;
-}
-
-/* ── Content Light ────────────────────────────────────────────── */
-[data-theme="content"][data-mode="light"] {
-  --bg-primary:     #f3f4f6;
-  --bg-secondary:   #e9ebee;
-  --bg-card:        #ffffff;
-  --bg-hover:       #e1e4e9;
-  --accent:         #2346e8;
-  --accent-light:   #1f3ed0;
-  --accent-glow:    rgba(35, 70, 232, 0.08);
-  --on-accent:      #ffffff;
-  --signal:         #806500;
-  --signal-soft:    rgba(238, 210, 40, 0.22);
-  --text-primary:   #15171a;
-  --text-secondary: #474c55;
-  --text-muted:     #767c86;
-  --border:         rgba(21, 23, 26, 0.08);
-  --border-bright:  rgba(21, 23, 26, 0.14);
-  --shadow:         0 2px 12px rgba(21, 23, 26, 0.06);
-  --overlay:        rgba(21, 23, 26, 0.30);
-  --green:  #13795b;
-  --yellow: #a8530a;
-  --red:    #c8323b;
+/* ── Dark ─────────────────────────────────────────────────────── */
+[data-mode="dark"] {
+  --bg-primary:     #1a1310;
+  --bg-secondary:   #1f1713;
+  --bg-card:        #261d18;
+  --bg-hover:       #33271f;
+  --accent:         #e07a55;
+  --accent-light:   #eb9677;
+  --accent-glow:    rgba(224, 122, 85, 0.16);
+  --on-accent:      #1a1310;
+  --signal:         #a3b26a;
+  --signal-soft:    rgba(163, 178, 106, 0.13);
+  --text-primary:   #f1e6da;
+  --text-secondary: #c2b2a3;
+  --text-muted:     #8f7d6e;
+  --border:         rgba(241, 230, 218, 0.07);
+  --border-bright:  rgba(241, 230, 218, 0.14);
+  --shadow:         0 6px 28px rgba(0, 0, 0, 0.55);
+  --overlay:        rgba(10, 7, 5, 0.72);
+  --green:  #86c08f;
+  --yellow: #e6b45a;
+  --red:    #ff7f8a;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -1720,7 +1602,6 @@ body, #sidebar, #main, .card, .btn, .input, .textarea,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
 }
 
 .style-selector-label {
@@ -1754,47 +1635,4 @@ body, #sidebar, #main, .card, .btn, .input, .textarea,
 .mode-toggle svg {
   width: 12px;
   height: 12px;
-}
-
-.style-options {
-  display: flex;
-  gap: 5px;
-}
-
-.style-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 6px 3px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-bright);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.72rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: var(--transition);
-  font-family: inherit;
-  white-space: nowrap;
-}
-
-.style-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.style-btn.active {
-  font-weight: 600;
-  border-color: var(--accent);
-  color: var(--accent-light);
-  background: var(--accent-glow);
-}
-
-.style-swatch {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
 }

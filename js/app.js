@@ -29,12 +29,10 @@ class App {
 
   init() {
     store.load();
-    this._applyStyle(store.data.settings.style || 'ai');
     this._applyMode(store.data.settings.mode  || 'dark');
     this._setupNav();
     this._setupModal();
     this._setupSyncBtn();
-    this._setupStyleSelector();
     this._setupModeToggle();
 
     const hash = window.location.hash.slice(1);
@@ -138,29 +136,10 @@ class App {
     });
   }
 
-  _applyStyle(style) {
-    const active = style || 'ai';
-    document.documentElement.setAttribute('data-theme', active);
-    document.querySelectorAll('.style-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.style === active);
-    });
-    this._refreshThemedView();
-  }
-
   // Charts read their colours from CSS variables when they are drawn, so the
-  // stats view is redrawn whenever the theme or mode changes.
+  // stats view is redrawn whenever light/dark mode changes.
   _refreshThemedView() {
     if (this._started && currentView === 'stats') this.render();
-  }
-
-  _setupStyleSelector() {
-    document.querySelectorAll('.style-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const style = btn.dataset.style;
-        store.setSetting('style', style);
-        this._applyStyle(style);
-      });
-    });
   }
 
   _setupModeToggle() {
