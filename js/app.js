@@ -50,6 +50,7 @@ class App {
       }
     });
 
+    this._started = true;
     this.render();
     this._updateTimerWidget();
   }
@@ -141,19 +142,15 @@ class App {
     const active = style || 'ai';
     document.documentElement.setAttribute('data-theme', active);
     document.querySelectorAll('.style-btn').forEach(btn => {
-      const isActive = btn.dataset.style === active;
-      const color = btn.dataset.color || '#fff';
-      btn.classList.toggle('active', isActive);
-      if (isActive) {
-        btn.style.borderColor = color;
-        btn.style.color = color;
-        btn.style.background = color + '22';
-      } else {
-        btn.style.borderColor = '';
-        btn.style.color = '';
-        btn.style.background = '';
-      }
+      btn.classList.toggle('active', btn.dataset.style === active);
     });
+    this._refreshThemedView();
+  }
+
+  // Charts read their colours from CSS variables when they are drawn, so the
+  // stats view is redrawn whenever the theme or mode changes.
+  _refreshThemedView() {
+    if (this._started && currentView === 'stats') this.render();
   }
 
   _setupStyleSelector() {
@@ -186,6 +183,7 @@ class App {
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
     if (btn) btn.title = m === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    this._refreshThemedView();
   }
 
   _updateTimerWidget() {
@@ -203,7 +201,7 @@ class App {
     const todo = todos.find(t => t.id === activeTimer.todoId);
     widget.style.display = 'flex';
     widget.innerHTML = `
-      <i data-lucide="timer" style="width:16px;height:16px;color:var(--cyan);flex-shrink:0"></i>
+      <i data-lucide="timer" style="width:16px;height:16px;color:var(--signal);flex-shrink:0"></i>
       <span class="timer-task-name">${todo ? todo.title.slice(0, 30) + (todo.title.length > 30 ? '…' : '') : 'Task'}</span>
       <span class="timer-display" id="widget-timer-display">${formatDuration(Date.now() - activeTimer.startTime)}</span>
       <button class="btn-icon timer-stop-btn" id="widget-stop-btn" title="Stop timer">

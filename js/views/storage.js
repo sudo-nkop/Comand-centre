@@ -6,8 +6,7 @@ export function renderStorage() {
   const isConnected = window._driveAuth?.isConnected();
 
   return `
-    <div class="section-header">
-      <h2 class="section-title">Storage</h2>
+    <div class="section-header section-header--actions">
       ${isConnected ? `
         <label class="btn btn-primary" style="cursor:pointer">
           <i data-lucide="upload"></i> Upload File
@@ -24,7 +23,7 @@ export function renderStorage() {
     </div>
 
     ${!isConnected ? `
-      <div class="card" style="margin-bottom:20px;border-color:rgba(124,58,237,0.3)">
+      <div class="card" style="margin-bottom:20px;border-color:color-mix(in srgb, var(--accent) 35%, transparent)">
         <div style="display:flex;align-items:center;gap:16px">
           <div style="width:48px;height:48px;background:var(--accent-glow);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;flex-shrink:0">
             <i data-lucide="cloud" style="width:24px;height:24px;color:var(--accent-light)"></i>

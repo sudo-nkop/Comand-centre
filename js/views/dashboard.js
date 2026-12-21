@@ -42,7 +42,7 @@ export function renderDashboard() {
       </div>
       <div class="stat-card">
         <div class="stat-label">Time Tracked Today</div>
-        <div class="stat-value" style="color:var(--cyan)" id="dash-time-today">${formatDuration(totalTimeToday)}</div>
+        <div class="stat-value" style="color:var(--signal)" id="dash-time-today">${formatDuration(totalTimeToday)}</div>
         <div class="stat-trend">across all tasks</div>
       </div>
       <div class="stat-card">
@@ -52,7 +52,7 @@ export function renderDashboard() {
       </div>
       <div class="stat-card">
         <div class="stat-label">Notes</div>
-        <div class="stat-value" style="color:var(--yellow)">${notes.length}</div>
+        <div class="stat-value">${notes.length}</div>
         <div class="stat-trend">${notes.filter(n=>n.pinned).length} pinned</div>
       </div>
     </div>

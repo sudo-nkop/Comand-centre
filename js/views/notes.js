@@ -20,8 +20,7 @@ export function renderNotes() {
   }
 
   return `
-    <div class="section-header">
-      <h2 class="section-title">Notes</h2>
+    <div class="section-header section-header--actions">
       <div style="display:flex;gap:8px">
         <input class="input" id="notes-search" type="text" placeholder="Search notes..." value="${escapeHtml(searchQuery)}" style="width:220px">
         <button class="btn btn-primary" id="add-note-btn"><i data-lucide="plus"></i> New Note</button>
