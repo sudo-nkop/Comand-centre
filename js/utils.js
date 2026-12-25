@@ -35,9 +35,17 @@ export function formatBytes(bytes) {
 }
 
 export function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(str ?? '').replace(/[&<>"']/g, c => entities[c]);
+}
+
+// A date input's value and a saved date, both as the user's own calendar day
+export function parseDateInput(value) {
+  return value ? new Date(value + 'T00:00').getTime() : null;
+}
+
+export function toDateInput(ts) {
+  return ts ? new Date(ts).toLocaleDateString('sv') : '';
 }
 
 export function debounce(fn, delay) {
@@ -78,14 +86,20 @@ export function showToast(message, type = 'info') {
   setTimeout(() => toast.remove(), 3500);
 }
 
+let modalStart = '';
+const modalValues = () => JSON.stringify(
+  [...document.querySelectorAll('#modal-content :is(input, textarea, select)')].map(f => f.value));
+
 export function openModal(html) {
-  const overlay = document.getElementById('modal-overlay');
-  const content = document.getElementById('modal-content');
-  content.innerHTML = html;
-  overlay.classList.add('open');
-  return {
-    close: () => closeModal()
-  };
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('open');
+  modalStart = modalValues();
+}
+
+// Cancel, X, Escape or a click outside: asks first if something was typed
+export function dismissModal() {
+  if (modalValues() !== modalStart && !confirm('Discard your changes?')) return;
+  closeModal();
 }
 
 export function closeModal() {

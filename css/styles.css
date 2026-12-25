@@ -163,6 +163,10 @@ nav {
   transition: var(--transition);
   margin-bottom: 2px;
   user-select: none;
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
 }
 
 .nav-item:hover {
@@ -551,6 +555,9 @@ nav {
 }
 
 .todo-checkbox {
+  padding: 0;
+  background: none;
+  color: inherit;
   width: 20px;
   height: 20px;
   border: 2px solid var(--border-bright);
@@ -605,7 +612,8 @@ nav {
   transition: var(--transition);
 }
 
-.todo-item:hover .todo-actions {
+.todo-item:hover .todo-actions,
+.todo-actions:focus-within {
   opacity: 1;
 }
 
@@ -1012,6 +1020,9 @@ nav {
 }
 
 .milestone-check {
+  padding: 0;
+  background: none;
+  color: inherit;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -1373,10 +1384,12 @@ nav {
     bottom: 0;
     transition: left 0.25s ease;
     z-index: 50;
+    visibility: hidden;
   }
 
   #sidebar.open {
     left: 0;
+    visibility: visible;
   }
 
   .sidebar-overlay.open {
@@ -1402,7 +1415,7 @@ nav {
   }
 
   .charts-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .stats-grid {
@@ -1453,6 +1466,7 @@ nav {
 /* ── Fixes & additions ─────────────────────────────────────── */
 #hamburger-btn {
   display: none;
+  margin-right: 8px;
 }
 
 @media (max-width: 768px) {
@@ -1466,12 +1480,34 @@ nav {
 }
 
 .dash-grid {
+  display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 20px;
 }
 
 @media (max-width: 900px) {
   .dash-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Note and task buttons: on hover, or always where there is no hover */
+.note-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: 8px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.note-card:hover .note-actions,
+.note-actions:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .note-actions,
+  .todo-actions {
+    opacity: 1;
   }
 }
 
