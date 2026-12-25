@@ -57,7 +57,7 @@ export function renderDashboard() {
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px" class="dash-grid">
+    <div class="dash-grid">
       <!-- Upcoming Tasks -->
       <div class="card">
         <div class="section-header" style="margin-bottom:12px">
@@ -67,18 +67,18 @@ export function renderDashboard() {
         ${pendingTodos.length === 0 ? `<div class="empty-state" style="padding:20px"><i data-lucide="check-circle" style="width:32px;height:32px;color:var(--border-bright)"></i><span style="font-size:0.85rem">No pending tasks</span></div>` : ''}
         <div class="todo-list">
           ${pendingTodos.map(t => {
+            const id = escapeHtml(t.id);
             const isActive = activeTimer?.todoId === t.id;
             const elapsed = isActive ? Date.now() - activeTimer.startTime : 0;
             const totalDisplay = t.totalTime + elapsed;
             return `
             <div class="todo-item" style="padding:10px 12px">
-              <div class="todo-checkbox ${t.completed ? 'checked' : ''}" onclick="window._store.toggleTodo('${t.id}');window._app.render()">
-                ${t.completed ? `<i data-lucide="check" style="width:12px;height:12px"></i>` : ''}
-              </div>
+              <button type="button" class="todo-checkbox" data-action="dash-toggle" data-id="${id}"
+                role="checkbox" aria-checked="false" aria-label="Done: ${escapeHtml(t.title)}"></button>
               <div class="todo-title" style="${t.completed ? 'text-decoration:line-through;color:var(--text-muted)' : ''}">${escapeHtml(t.title)}</div>
-              <span class="badge badge-${t.priority}">${t.priority}</span>
-              ${totalDisplay > 0 || isActive ? `<span class="todo-timer ${isActive ? 'running' : ''}" id="dash-timer-${t.id}">${formatDuration(totalDisplay)}</span>` : ''}
-              <button class="btn-icon timer-btn ${isActive ? 'running' : ''}" title="${isActive ? 'Stop timer' : 'Start timer'}" data-action="dash-timer" data-id="${t.id}" style="flex-shrink:0">
+              <span class="badge badge-${escapeHtml(t.priority)}">${escapeHtml(t.priority)}</span>
+              ${totalDisplay > 0 || isActive ? `<span class="todo-timer ${isActive ? 'running' : ''}" id="dash-timer-${id}">${formatDuration(totalDisplay)}</span>` : ''}
+              <button class="btn-icon timer-btn ${isActive ? 'running' : ''}" title="${isActive ? 'Stop timer' : 'Start timer'}" data-action="dash-timer" data-id="${id}" style="flex-shrink:0">
                 <i data-lucide="${isActive ? 'square' : 'play'}"></i>
               </button>
             </div>`;
@@ -98,9 +98,9 @@ export function renderDashboard() {
             <div>
               <div style="display:flex;justify-content:space-between;margin-bottom:6px">
                 <span style="font-size:0.875rem;font-weight:500">${escapeHtml(g.title)}</span>
-                <span style="font-size:0.8rem;color:var(--accent-light);font-weight:600">${g.progress}%</span>
+                <span style="font-size:0.8rem;color:var(--accent-light);font-weight:600">${escapeHtml(g.progress)}%</span>
               </div>
-              <div class="progress-bar"><div class="progress-fill" style="width:${g.progress}%"></div></div>
+              <div class="progress-bar"><div class="progress-fill" style="width:${escapeHtml(g.progress)}%"></div></div>
               ${g.targetDate ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">Due ${formatDate(g.targetDate)}</div>` : ''}
             </div>
           `).join('')}
@@ -133,9 +133,10 @@ export function mountDashboard(rerender) {
   window._store = store;
 
   document.querySelector('.todo-list')?.addEventListener('click', e => {
-    const btn = e.target.closest('[data-action="dash-timer"]');
+    const btn = e.target.closest('[data-action]');
     if (!btn) return;
-    const id = btn.dataset.id;
+    const { action, id } = btn.dataset;
+    if (action === 'dash-toggle') { store.toggleTodo(id); rerender(); return; }
     const { activeTimer } = store.data;
     if (activeTimer?.todoId === id) {
       store.stopTimer(id);

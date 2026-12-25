@@ -93,12 +93,12 @@ function renderFileItem(f) {
         </div>
       </div>
       <div style="display:flex;gap:6px">
-        ${f.webViewLink ? `
-          <a href="${f.webViewLink}" target="_blank" class="btn btn-secondary btn-sm">
+        ${/^https:\/\//.test(f.webViewLink) ? `
+          <a href="${escapeHtml(f.webViewLink)}" target="_blank" class="btn btn-secondary btn-sm">
             <i data-lucide="external-link" style="width:12px;height:12px"></i> Open
           </a>
         ` : ''}
-        <button class="btn-icon" data-action="delete-file" data-id="${f.id}" data-drive-id="${f.driveFileId || ''}" title="Delete" style="color:var(--red)">
+        <button class="btn-icon" data-action="delete-file" data-id="${escapeHtml(f.id)}" data-drive-id="${escapeHtml(f.driveFileId || '')}" title="Delete" style="color:var(--red)">
           <i data-lucide="trash-2"></i>
         </button>
       </div>
@@ -144,7 +144,12 @@ export function mountStorage(rerender) {
       const { id, driveId } = btn.dataset;
       if (!confirm('Delete this file? It will also be removed from Google Drive.')) return;
       if (driveId) {
-        try { await store.deleteFileFromDrive(driveId); } catch (e) { console.warn('Drive delete failed', e); }
+        try {
+          await store.deleteFileFromDrive(driveId);
+        } catch (e) {
+          showToast(`Could not delete the file: ${e.message}`, 'error');
+          return;
+        }
       }
       store.deleteFile(id);
       rerender();

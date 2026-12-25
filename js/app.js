@@ -1,6 +1,6 @@
 import { store } from './store.js';
 import { driveAuth } from './auth.js';
-import { showToast, formatDuration } from './utils.js';
+import { showToast, formatDuration, escapeHtml, dismissModal } from './utils.js';
 
 import { renderDashboard, mountDashboard, unmountDashboard } from './views/dashboard.js';
 import { renderTodos, mountTodos, unmountTodos } from './views/todos.js';
@@ -25,12 +25,12 @@ class App {
   constructor() {
     window._app = this;
     window._store = store;
+    window.dismissModal = dismissModal; // for the Cancel and X buttons in the views
   }
 
   init() {
     store.load();
-    this._applyStyle(store.data.settings.style || 'ai');
-    this._applyMode(store.data.settings.mode  || 'dark');
+    this._applySettings();
     this._setupNav();
     this._setupModal();
     this._setupSyncBtn();
@@ -43,19 +43,26 @@ class App {
     driveAuth.init();
 
     store.on('timerChange', () => this._updateTimerWidget());
-    store.on('syncComplete', (type) => {
-      if (type === 'loaded') {
-        showToast('Synced from Google Drive', 'success');
-        this.render();
-      }
+    store.on('syncComplete', () => {
+      this._applySettings();
+      this.render();
+    });
+
+    // Another tab saved: show its data, so this tab doesn't write the old data back
+    window.addEventListener('storage', e => {
+      if (e.key !== 'command-centre-data' || !e.newValue) return;
+      store.load();
+      this._applySettings();
+      this.render();
     });
 
     this.render();
-    this._updateTimerWidget();
+    if (driveAuth.isConnected()) store.syncFromDrive();
   }
 
   navigate(view) {
     if (!VIEWS[view]) return;
+    document.getElementById('sidebar')?.classList.remove('open');
     const prev = VIEWS[currentView];
     if (prev?.unmount) prev.unmount();
     currentView = view;
@@ -69,6 +76,7 @@ class App {
 
     document.querySelectorAll('.nav-item').forEach(el => {
       el.classList.toggle('active', el.dataset.view === currentView);
+      el.setAttribute('aria-current', el.dataset.view === currentView ? 'page' : 'false');
     });
 
     const titleEl = document.querySelector('.page-title');
@@ -76,18 +84,27 @@ class App {
 
     const container = document.getElementById('view-container');
     if (!container) return;
-    container.innerHTML = view.render();
 
     const rerender = () => {
+      const focused = container.contains(document.activeElement) ? document.activeElement : null;
       container.innerHTML = view.render();
       if (view.mount) view.mount(rerender);
       if (typeof lucide !== 'undefined') lucide.createIcons();
       this._updateTimerWidget();
-    };
 
-    if (view.mount) view.mount(rerender);
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-    this._updateTimerWidget();
+      // Drawing the page again must not take the focus from the search box or a checkbox
+      const again = focused?.id && document.getElementById(focused.id);
+      if (again) {
+        again.focus({ preventScroll: true });
+        if (again.type === 'text') again.setSelectionRange(focused.selectionStart, focused.selectionEnd);
+      }
+    };
+    rerender();
+  }
+
+  _applySettings() {
+    this._applyStyle(store.data.settings.style);
+    this._applyMode(store.data.settings.mode);
   }
 
   _setupNav() {
@@ -111,15 +128,15 @@ class App {
   }
 
   _setupModal() {
-    document.getElementById('modal-overlay')?.addEventListener('click', e => {
-      if (e.target.id === 'modal-overlay') {
-        document.getElementById('modal-overlay').classList.remove('open');
-      }
+    const overlay = document.getElementById('modal-overlay');
+    // Selecting text can end outside the window; only a press that also started outside closes it
+    let pressedOutside = false;
+    overlay.addEventListener('mousedown', e => { pressedOutside = e.target === overlay; });
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay && pressedOutside) dismissModal();
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') {
-        document.getElementById('modal-overlay')?.classList.remove('open');
-      }
+      if (e.key === 'Escape' && overlay.classList.contains('open')) dismissModal();
     });
   }
 
@@ -127,13 +144,9 @@ class App {
     const btn = document.getElementById('sync-btn');
     if (!btn) return;
     btn.addEventListener('click', async () => {
-      const icon = btn.querySelector('span[data-lucide]');
-      if (icon) icon.setAttribute('data-lucide', 'loader');
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-      await store.syncFromDrive();
-      if (icon) icon.setAttribute('data-lucide', 'refresh-cw');
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-      this.render();
+      btn.disabled = true;
+      if (await store.syncFromDrive()) showToast('Synced with Google Drive', 'success');
+      btn.disabled = false;
     });
   }
 
@@ -204,7 +217,7 @@ class App {
     widget.style.display = 'flex';
     widget.innerHTML = `
       <i data-lucide="timer" style="width:16px;height:16px;color:var(--cyan);flex-shrink:0"></i>
-      <span class="timer-task-name">${todo ? todo.title.slice(0, 30) + (todo.title.length > 30 ? '…' : '') : 'Task'}</span>
+      <span class="timer-task-name">${todo ? escapeHtml(todo.title.slice(0, 30)) + (todo.title.length > 30 ? '…' : '') : 'Task'}</span>
       <span class="timer-display" id="widget-timer-display">${formatDuration(Date.now() - activeTimer.startTime)}</span>
       <button class="btn-icon timer-stop-btn" id="widget-stop-btn" title="Stop timer">
         <i data-lucide="square" style="width:14px;height:14px"></i>

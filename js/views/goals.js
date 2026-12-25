@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatDate, formatRelative, escapeHtml, openModal, closeModal, showToast, generateId, formatDuration } from '../utils.js';
+import { formatDate, formatRelative, escapeHtml, openModal, closeModal, showToast, generateId, formatDuration, parseDateInput, toDateInput, startOfDay } from '../utils.js';
 
 let _goalsTimerInterval = null;
 
@@ -34,14 +34,14 @@ export function renderGoals() {
 
     ${active.length > 0 ? `
       <h3 style="font-size:0.85rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:12px">Active Goals</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-bottom:24px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:16px;margin-bottom:24px">
         ${active.map(g => renderGoalCard(g)).join('')}
       </div>
     ` : ''}
 
     ${completed.length > 0 ? `
       <h3 style="font-size:0.85rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:12px">Completed</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:16px">
         ${completed.map(g => renderGoalCard(g, true)).join('')}
       </div>
     ` : ''}
@@ -49,7 +49,9 @@ export function renderGoals() {
 }
 
 function renderGoalCard(g, done = false) {
-  const daysLeft = g.targetDate ? Math.ceil((g.targetDate - Date.now()) / 86400000) : null;
+  const goalId = escapeHtml(g.id);
+  const progress = escapeHtml(g.progress);
+  const daysLeft = g.targetDate ? Math.round((g.targetDate - startOfDay()) / 86400000) : null;
   const isOverdue = daysLeft !== null && daysLeft < 0 && !done;
   const linkedTasks = (g.linkedTaskIds || [])
     .map(id => store.data.todos.find(t => t.id === id))
@@ -60,23 +62,23 @@ function renderGoalCard(g, done = false) {
     <div class="goal-card ${done ? 'completed-goal' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
         <div style="flex:1;min-width:0">
-          <span class="badge" style="background:var(--accent-glow);color:var(--accent-light);margin-bottom:6px">${g.category}</span>
+          <span class="badge" style="background:var(--accent-glow);color:var(--accent-light);margin-bottom:6px">${escapeHtml(g.category)}</span>
           <h3 style="font-size:1rem;font-weight:600;margin:0 0 4px">${escapeHtml(g.title)}</h3>
           ${g.description ? `<p style="font-size:0.8rem;color:var(--text-muted);margin:0">${escapeHtml(g.description)}</p>` : ''}
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0">
-          <button class="btn-icon" data-action="edit-goal" data-id="${g.id}" title="Edit"><i data-lucide="pencil"></i></button>
-          <button class="btn-icon" data-action="delete-goal" data-id="${g.id}" title="Delete" style="color:var(--red)"><i data-lucide="trash-2"></i></button>
+          <button class="btn-icon" data-action="edit-goal" data-id="${goalId}" title="Edit"><i data-lucide="pencil"></i></button>
+          <button class="btn-icon" data-action="delete-goal" data-id="${goalId}" title="Delete" style="color:var(--red)"><i data-lucide="trash-2"></i></button>
         </div>
       </div>
 
       <div style="margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;margin-bottom:6px">
           <span style="font-size:0.8rem;color:var(--text-secondary)">Progress</span>
-          <span style="font-size:0.8rem;font-weight:600;color:${done?'var(--green)':'var(--accent-light)'}">${g.progress}%</span>
+          <span style="font-size:0.8rem;font-weight:600;color:${done?'var(--green)':'var(--accent-light)'}">${progress}%</span>
         </div>
         <div class="progress-bar">
-          <div class="progress-fill" style="width:${g.progress}%;${done?'background:var(--green)':''}"></div>
+          <div class="progress-fill" style="width:${progress}%;${done?'background:var(--green)':''}"></div>
         </div>
       </div>
 
@@ -96,9 +98,10 @@ function renderGoalCard(g, done = false) {
           <div style="display:flex;flex-direction:column;gap:4px">
             ${g.milestones.map(m => `
               <div class="milestone-item">
-                <div class="milestone-check ${m.completed?'completed':''}" data-action="toggle-milestone" data-goal-id="${g.id}" data-milestone-id="${m.id}">
+                <button type="button" class="milestone-check ${m.completed?'completed':''}" id="toggle-${escapeHtml(m.id)}" data-action="toggle-milestone" data-goal-id="${goalId}" data-milestone-id="${escapeHtml(m.id)}"
+                  role="checkbox" aria-checked="${!!m.completed}" aria-label="Done: ${escapeHtml(m.title)}">
                   ${m.completed ? `<i data-lucide="check" style="width:10px;height:10px"></i>` : ''}
-                </div>
+                </button>
                 <span style="font-size:0.85rem;${m.completed?'text-decoration:line-through;color:var(--text-muted)':''}">${escapeHtml(m.title)}</span>
               </div>
             `).join('')}
@@ -113,25 +116,27 @@ function renderGoalCard(g, done = false) {
           </div>
           <div style="display:flex;flex-direction:column;gap:4px">
             ${linkedTasks.map(t => {
+              const id = escapeHtml(t.id);
               const isActive = activeTimer?.todoId === t.id;
               const elapsed = isActive ? Date.now() - activeTimer.startTime : 0;
               const totalDisplay = t.totalTime + elapsed;
               return `
               <div class="milestone-item" style="justify-content:space-between">
                 <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
-                  <div class="milestone-check ${t.completed?'completed':''}" data-action="toggle-linked-task" data-todo-id="${t.id}">
+                  <button type="button" class="milestone-check ${t.completed?'completed':''}" id="toggle-${goalId}-${id}" data-action="toggle-linked-task" data-todo-id="${id}"
+                    role="checkbox" aria-checked="${!!t.completed}" aria-label="Done: ${escapeHtml(t.title)}">
                     ${t.completed ? `<i data-lucide="check" style="width:10px;height:10px"></i>` : ''}
-                  </div>
+                  </button>
                   <span style="font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${t.completed?'text-decoration:line-through;color:var(--text-muted)':''}">${escapeHtml(t.title)}</span>
-                  <span class="badge badge-${t.priority}" style="flex-shrink:0">${t.priority}</span>
-                  ${totalDisplay > 0 || isActive ? `<span class="todo-timer ${isActive?'running':''}" id="goal-timer-${t.id}" style="flex-shrink:0;font-size:0.75rem">${formatDuration(totalDisplay)}</span>` : ''}
+                  <span class="badge badge-${escapeHtml(t.priority)}" style="flex-shrink:0">${escapeHtml(t.priority)}</span>
+                  ${totalDisplay > 0 || isActive ? `<span class="todo-timer ${isActive?'running':''}" id="goal-timer-${id}" style="flex-shrink:0;font-size:0.75rem">${formatDuration(totalDisplay)}</span>` : ''}
                 </div>
                 <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
                   ${!t.completed ? `
-                  <button class="btn-icon timer-btn ${isActive?'running':''}" style="width:20px;height:20px" title="${isActive?'Stop timer':'Start timer'}" data-action="goal-timer" data-todo-id="${t.id}">
+                  <button class="btn-icon timer-btn ${isActive?'running':''}" style="width:20px;height:20px" title="${isActive?'Stop timer':'Start timer'}" data-action="goal-timer" data-todo-id="${id}">
                     <i data-lucide="${isActive?'square':'play'}" style="width:12px;height:12px"></i>
                   </button>` : ''}
-                  <button class="btn-icon" style="width:20px;height:20px;color:var(--text-muted)" data-action="unlink-task" data-goal-id="${g.id}" data-todo-id="${t.id}" title="Unlink">
+                  <button class="btn-icon" style="width:20px;height:20px;color:var(--text-muted)" data-action="unlink-task" data-goal-id="${goalId}" data-todo-id="${id}" title="Unlink">
                     <i data-lucide="x" style="width:12px;height:12px"></i>
                   </button>
                 </div>
@@ -142,12 +147,12 @@ function renderGoalCard(g, done = false) {
       ` : ''}
 
       ${!done ? `
-        <button class="btn btn-secondary" style="width:100%;font-size:0.8rem;margin-bottom:12px" data-action="link-task" data-id="${g.id}">
+        <button class="btn btn-secondary" style="width:100%;font-size:0.8rem;margin-bottom:12px" data-action="link-task" data-id="${goalId}">
           <i data-lucide="paperclip" style="width:13px;height:13px"></i> Link Task
         </button>
         <div>
           <label style="font-size:0.75rem;color:var(--text-muted)">Set progress manually</label>
-          <input type="range" min="0" max="100" value="${g.progress}" class="progress-slider" data-action="set-progress" data-id="${g.id}" style="width:100%;margin-top:4px;accent-color:var(--accent)">
+          <input type="range" min="0" max="100" value="${progress}" class="progress-slider" data-action="set-progress" data-id="${goalId}" style="width:100%;margin-top:4px;accent-color:var(--accent)">
         </div>
       ` : ''}
     </div>
@@ -221,7 +226,7 @@ function openAddGoalModal(rerender) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">Add Goal</h2>
-      <button class="btn-icon" onclick="closeModal()"><i data-lucide="x"></i></button>
+      <button class="btn-icon" onclick="dismissModal()"><i data-lucide="x"></i></button>
     </div>
     <div class="form-group">
       <label class="form-label">Goal Title *</label>
@@ -248,7 +253,7 @@ function openAddGoalModal(rerender) {
       <textarea id="goal-milestones" class="textarea" placeholder="Research options&#10;Create a plan&#10;Take first step" style="min-height:80px"></textarea>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-secondary" onclick="dismissModal()">Cancel</button>
       <button class="btn btn-primary" id="save-goal-btn">Add Goal</button>
     </div>
   `);
@@ -264,7 +269,7 @@ function openAddGoalModal(rerender) {
       title,
       description: document.getElementById('goal-desc').value.trim(),
       category: document.getElementById('goal-category').value,
-      targetDate: dateStr ? new Date(dateStr).getTime() : null,
+      targetDate: parseDateInput(dateStr),
       milestones
     });
     closeModal();
@@ -276,13 +281,13 @@ function openAddGoalModal(rerender) {
 function openEditGoalModal(id, rerender) {
   const goal = store.data.goals.find(g => g.id === id);
   if (!goal) return;
-  const dateStr = goal.targetDate ? new Date(goal.targetDate).toISOString().split('T')[0] : '';
+  const dateStr = toDateInput(goal.targetDate);
   const milestonesText = goal.milestones.map(m => m.title).join('\n');
 
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">Edit Goal</h2>
-      <button class="btn-icon" onclick="closeModal()"><i data-lucide="x"></i></button>
+      <button class="btn-icon" onclick="dismissModal()"><i data-lucide="x"></i></button>
     </div>
     <div class="form-group">
       <label class="form-label">Goal Title *</label>
@@ -309,7 +314,7 @@ function openEditGoalModal(id, rerender) {
       <textarea id="goal-milestones" class="textarea" style="min-height:80px">${escapeHtml(milestonesText)}</textarea>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-secondary" onclick="dismissModal()">Cancel</button>
       <button class="btn btn-primary" id="save-goal-btn">Save Changes</button>
     </div>
   `);
@@ -331,7 +336,7 @@ function openEditGoalModal(id, rerender) {
       title,
       description: document.getElementById('goal-desc').value.trim(),
       category: document.getElementById('goal-category').value,
-      targetDate: dateStr ? new Date(dateStr).getTime() : null,
+      targetDate: parseDateInput(dateStr),
       milestones
     });
     closeModal();
@@ -349,7 +354,7 @@ function openLinkTaskModal(goalId, rerender) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">Link a Task</h2>
-      <button class="btn-icon" onclick="closeModal()"><i data-lucide="x"></i></button>
+      <button class="btn-icon" onclick="dismissModal()"><i data-lucide="x"></i></button>
     </div>
     ${available.length === 0 ? `
       <p style="color:var(--text-muted);text-align:center;padding:24px 0">No tasks available to link.</p>
@@ -357,9 +362,9 @@ function openLinkTaskModal(goalId, rerender) {
       <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:12px">Click a task to attach it to this goal.</p>
       <div style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto">
         ${available.map(t => `
-          <button class="link-task-option" data-task-id="${t.id}"
+          <button class="link-task-option" data-task-id="${escapeHtml(t.id)}"
             style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;cursor:pointer;text-align:left;width:100%;color:var(--text)">
-            <span class="badge badge-${t.priority}" style="flex-shrink:0">${t.priority}</span>
+            <span class="badge badge-${escapeHtml(t.priority)}" style="flex-shrink:0">${escapeHtml(t.priority)}</span>
             <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.title)}</span>
             ${t.completed ? `<span style="font-size:0.75rem;color:var(--green);flex-shrink:0">Done</span>` : ''}
           </button>
@@ -367,7 +372,7 @@ function openLinkTaskModal(goalId, rerender) {
       </div>
     `}
     <div style="display:flex;justify-content:flex-end;margin-top:16px">
-      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-secondary" onclick="dismissModal()">Cancel</button>
     </div>
   `);
   if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -381,5 +386,3 @@ function openLinkTaskModal(goalId, rerender) {
     });
   });
 }
-
-window.closeModal = closeModal;

@@ -8,7 +8,8 @@ class Store {
     this.listeners = {};
     this.data = this._defaultData();
     this.driveFileId = null;
-    this.syncDebounced = debounce(() => this._syncToDrive(), 4000);
+    this.lastSync = Promise.resolve();
+    this.syncDebounced = debounce(() => this.syncFromDrive(), 4000);
   }
 
   _defaultData() {
@@ -17,6 +18,7 @@ class Store {
       goals: [],
       notes: [],
       files: [],
+      deleted: {}, // id → when; without it, sync would bring deleted items back
       activeTimer: null, // { todoId, startTime }
       settings: { theme: 'dark', clientId: '' }
     };
@@ -27,23 +29,43 @@ class Store {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw);
-        this.data = { ...this._defaultData(), ...saved };
+        this.data = this._fixDates({ ...this._defaultData(), ...saved });
       }
     } catch (e) {
       console.warn('Could not load local data', e);
     }
   }
 
-  save() {
+  // Due dates used to be saved as midnight UTC, which is the day before in the Americas.
+  _fixDates(data) {
+    const fix = (item, key) => {
+      const d = new Date(item[key]);
+      if (item[key] && item[key] % 86400000 === 0) item[key] = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime();
+    };
+    (data.todos || []).forEach(t => fix(t, 'dueDate'));
+    (data.goals || []).forEach(g => fix(g, 'targetDate'));
+    return data;
+  }
+
+  _saveLocal() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
       this.emit('change', this.data);
-      if (window._driveAuth?.isConnected()) {
-        this.syncDebounced();
-      }
     } catch (e) {
       console.warn('Could not save data', e);
     }
+  }
+
+  save() {
+    this._saveLocal();
+    if (window._driveAuth?.isConnected()) this.syncDebounced();
+    else window._driveAuth?.warnExpired();
+  }
+
+  _remove(key, id) {
+    this.data[key] = this.data[key].filter(item => item.id !== id);
+    this.data.deleted[id] = Date.now();
+    this.save();
   }
 
   on(event, cb) {
@@ -79,7 +101,7 @@ class Store {
   updateTodo(id, fields) {
     const idx = this.data.todos.findIndex(t => t.id === id);
     if (idx === -1) return;
-    this.data.todos[idx] = { ...this.data.todos[idx], ...fields };
+    this.data.todos[idx] = { ...this.data.todos[idx], ...fields, updatedAt: Date.now() };
     this.save();
     return this.data.todos[idx];
   }
@@ -90,13 +112,13 @@ class Store {
     if (this.data.activeTimer?.todoId === id) this.stopTimer(id);
     todo.completed = !todo.completed;
     todo.completedAt = todo.completed ? Date.now() : null;
+    todo.updatedAt = Date.now();
     this.save();
   }
 
   deleteTodo(id) {
     if (this.data.activeTimer?.todoId === id) this.stopTimer(id);
-    this.data.todos = this.data.todos.filter(t => t.id !== id);
-    this.save();
+    this._remove('todos', id);
   }
 
   // ─── Timer ────────────────────────────────────────────────────────────────
@@ -115,6 +137,7 @@ class Store {
     if (todo) {
       todo.timerSessions.push({ start: timer.startTime, end: Date.now(), duration });
       todo.totalTime = (todo.totalTime || 0) + duration;
+      todo.updatedAt = Date.now();
     }
     this.data.activeTimer = null;
     this.save();
@@ -147,7 +170,7 @@ class Store {
   updateGoal(id, fields) {
     const idx = this.data.goals.findIndex(g => g.id === id);
     if (idx === -1) return;
-    this.data.goals[idx] = { ...this.data.goals[idx], ...fields };
+    this.data.goals[idx] = { ...this.data.goals[idx], ...fields, updatedAt: Date.now() };
     this._recalcGoalProgress(id);
     this.save();
     return this.data.goals[idx];
@@ -158,6 +181,7 @@ class Store {
     if (!goal) return;
     const ms = goal.milestones.find(m => m.id === milestoneId);
     if (ms) ms.completed = !ms.completed;
+    goal.updatedAt = Date.now();
     this._recalcGoalProgress(goalId);
     this.save();
   }
@@ -174,6 +198,7 @@ class Store {
     if (!goal) return;
     if (!goal.linkedTaskIds) goal.linkedTaskIds = [];
     if (!goal.linkedTaskIds.includes(todoId)) goal.linkedTaskIds.push(todoId);
+    goal.updatedAt = Date.now();
     this.save();
   }
 
@@ -181,12 +206,12 @@ class Store {
     const goal = this.data.goals.find(g => g.id === goalId);
     if (!goal) return;
     goal.linkedTaskIds = (goal.linkedTaskIds || []).filter(id => id !== todoId);
+    goal.updatedAt = Date.now();
     this.save();
   }
 
   deleteGoal(id) {
-    this.data.goals = this.data.goals.filter(g => g.id !== id);
-    this.save();
+    this._remove('goals', id);
   }
 
   // ─── Notes ────────────────────────────────────────────────────────────────
@@ -214,13 +239,12 @@ class Store {
   }
 
   deleteNote(id) {
-    this.data.notes = this.data.notes.filter(n => n.id !== id);
-    this.save();
+    this._remove('notes', id);
   }
 
   togglePinNote(id) {
     const note = this.data.notes.find(n => n.id === id);
-    if (note) { note.pinned = !note.pinned; this.save(); }
+    if (note) { note.pinned = !note.pinned; note.pinnedAt = Date.now(); this.save(); }
   }
 
   // ─── Files ────────────────────────────────────────────────────────────────
@@ -230,128 +254,114 @@ class Store {
   }
 
   deleteFile(id) {
-    this.data.files = this.data.files.filter(f => f.id !== id);
-    this.save();
+    this._remove('files', id);
   }
 
   // ─── Settings ─────────────────────────────────────────────────────────────
   setSetting(key, value) {
     this.data.settings[key] = value;
+    // The Client ID stays on this device, so it doesn't make these settings the newer ones
+    if (key !== 'clientId') this.data.settingsUpdatedAt = Date.now();
     this.save();
   }
 
   // ─── Google Drive Sync ────────────────────────────────────────────────────
-  async syncFromDrive() {
+  // Every call to Drive goes through here, so an error is never taken for data
+  async _drive(path, options = {}) {
+    const auth = window._driveAuth;
+    if (!auth?.isConnected()) throw new Error('Not connected to Drive');
+    const res = await fetch(`https://www.googleapis.com/${path}`, {
+      ...options, headers: { Authorization: `Bearer ${auth.getToken()}` }
+    });
+    if (res.status === 401) auth.expire();
+    if (!res.ok) throw Object.assign(new Error(`Drive answered ${res.status}`), { status: res.status });
+    return res;
+  }
+
+  _driveUpload(id, metadata, file, fields) {
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    form.append('file', file);
+    return this._drive(`upload/drive/v3/files${id ? '/' + id : ''}?uploadType=multipart&fields=${fields}`,
+      { method: id ? 'PATCH' : 'POST', body: form });
+  }
+
+  // Download, merge, upload. One at a time; resolves to true when Drive and this device agree.
+  syncFromDrive() {
+    this.lastSync = this.lastSync.then(() => this._sync());
+    return this.lastSync;
+  }
+
+  async _sync() {
+    if (!window._driveAuth?.isConnected()) return false;
     try {
-      const auth = window._driveAuth;
-      if (!auth?.isConnected()) return;
-      const token = auth.getToken();
-
-      // Search for existing file
-      const search = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=name='${DRIVE_FILE_NAME}' and trashed=false&spaces=drive&fields=files(id,name,modifiedTime)`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      const { files } = await search.json();
-
-      if (files && files.length > 0) {
-        this.driveFileId = files[0].id;
-        const res = await fetch(
-          `https://www.googleapis.com/drive/v3/files/${this.driveFileId}?alt=media`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        const remote = await res.json();
-        // Merge: remote wins for entities (last-write-wins per item by updatedAt/createdAt)
-        this._mergeData(remote);
-        this.save();
-        this.emit('syncComplete', 'loaded');
-      } else {
-        await this._syncToDrive();
-        this.emit('syncComplete', 'created');
+      if (!this.driveFileId) {
+        const search = await this._drive(`drive/v3/files?q=name='${DRIVE_FILE_NAME}' and trashed=false&spaces=drive&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`);
+        this.driveFileId = (await search.json()).files[0]?.id || null;
       }
+      let remote = null;
+      if (this.driveFileId) {
+        remote = await (await this._drive(`drive/v3/files/${this.driveFileId}?alt=media`)).json();
+        const before = JSON.stringify(this.data);
+        this._mergeData(remote);
+        if (JSON.stringify(this.data) !== before) {
+          this._saveLocal();
+          this.emit('syncComplete', 'loaded');
+        }
+      }
+      // shortcut: two devices uploading in the same second can overwrite each other in Drive. Each keeps
+      // its own changes and sends them again at its next sync; needs a server to do better.
+      const body = JSON.stringify(this.data);
+      if (JSON.stringify(remote) !== body) {
+        const res = await this._driveUpload(this.driveFileId, { name: DRIVE_FILE_NAME, mimeType: 'application/json' },
+          new Blob([body], { type: 'application/json' }), 'id');
+        this.driveFileId = (await res.json()).id;
+      }
+      return true;
     } catch (e) {
       console.warn('Drive sync error:', e);
-      showToast('Drive sync failed', 'error');
+      this.driveFileId = null; // look it up again: it may have been deleted
+      if (window._driveAuth.isConnected()) showToast('Drive sync failed. Your changes are saved on this device.', 'error');
+      return false;
     }
   }
 
+  // Per item, the copy changed last wins, and a deletion counts as a change
   _mergeData(remote) {
-    // Simple merge: union by ID, remote newer item wins
+    const changedAt = i => Math.max(i.updatedAt || 0, i.pinnedAt || 0, i.createdAt || 0);
+    this._fixDates(remote);
+    const deleted = { ...remote.deleted };
+    for (const [id, at] of Object.entries(this.data.deleted)) deleted[id] = Math.max(at, deleted[id] || 0);
+    this.data.deleted = deleted;
+
     ['todos', 'goals', 'notes', 'files'].forEach(key => {
-      if (!remote[key]) return;
-      const localMap = Object.fromEntries(this.data[key].map(i => [i.id, i]));
-      const remoteMap = Object.fromEntries(remote[key].map(i => [i.id, i]));
-      const merged = {};
-      for (const id of new Set([...Object.keys(localMap), ...Object.keys(remoteMap)])) {
-        const l = localMap[id];
-        const r = remoteMap[id];
-        if (!l) merged[id] = r;
-        else if (!r) merged[id] = l;
-        else merged[id] = (r.updatedAt || r.createdAt || 0) > (l.updatedAt || l.createdAt || 0) ? r : l;
+      const merged = new Map(this.data[key].map(i => [i.id, i]));
+      for (const r of remote[key] || []) {
+        const l = merged.get(r.id);
+        if (!l || changedAt(r) > changedAt(l)) merged.set(r.id, r);
       }
-      this.data[key] = Object.values(merged).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      this.data[key] = [...merged.values()]
+        .filter(i => !(deleted[i.id] >= changedAt(i)))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     });
-    if (remote.settings) this.data.settings = { ...this.data.settings, ...remote.settings, clientId: this.data.settings.clientId };
-  }
 
-  async _syncToDrive() {
-    try {
-      const auth = window._driveAuth;
-      if (!auth?.isConnected()) return;
-      const token = auth.getToken();
-      const body = JSON.stringify(this.data);
-      const blob = new Blob([body], { type: 'application/json' });
-
-      if (this.driveFileId) {
-        // Update existing
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify({ name: DRIVE_FILE_NAME })], { type: 'application/json' }));
-        form.append('file', blob);
-        await fetch(
-          `https://www.googleapis.com/upload/drive/v3/files/${this.driveFileId}?uploadType=multipart`,
-          { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: form }
-        );
-      } else {
-        // Create new
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify({ name: DRIVE_FILE_NAME, mimeType: 'application/json' })], { type: 'application/json' }));
-        form.append('file', blob);
-        const res = await fetch(
-          'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
-          { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form }
-        );
-        const json = await res.json();
-        this.driveFileId = json.id;
-      }
-      this.emit('syncComplete', 'saved');
-    } catch (e) {
-      console.warn('Drive save error:', e);
+    if (remote.settings && (remote.settingsUpdatedAt || 0) >= (this.data.settingsUpdatedAt || 0)) {
+      this.data.settings = { ...this.data.settings, ...remote.settings, clientId: this.data.settings.clientId };
+      if (remote.settingsUpdatedAt) this.data.settingsUpdatedAt = remote.settingsUpdatedAt;
     }
   }
 
   async uploadFileToDrive(file) {
-    const auth = window._driveAuth;
-    if (!auth?.isConnected()) throw new Error('Not connected to Drive');
-    const token = auth.getToken();
-    const form = new FormData();
-    form.append('metadata', new Blob([JSON.stringify({ name: file.name })], { type: 'application/json' }));
-    form.append('file', file);
-    const res = await fetch(
-      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,mimeType,webViewLink',
-      { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form }
-    );
-    if (!res.ok) throw new Error('Upload failed');
+    const res = await this._driveUpload(null, { name: file.name }, file, 'id,name,size,mimeType,webViewLink');
     return res.json();
   }
 
   async deleteFileFromDrive(driveFileId) {
-    const auth = window._driveAuth;
-    if (!auth?.isConnected()) return;
-    const token = auth.getToken();
-    await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    try {
+      await this._drive(`drive/v3/files/${driveFileId}`, { method: 'DELETE' });
+    } catch (e) {
+      if (e.status !== 404) throw e; // 404: already gone
+    }
   }
 }
 

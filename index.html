@@ -29,30 +29,30 @@
       </div>
 
       <nav>
-        <div class="nav-item active" data-view="dashboard">
+        <button type="button" class="nav-item active" data-view="dashboard">
           <span class="nav-icon" data-lucide="layout-dashboard"></span>
           Dashboard
-        </div>
-        <div class="nav-item" data-view="todos">
+        </button>
+        <button type="button" class="nav-item" data-view="todos">
           <span class="nav-icon" data-lucide="check-square"></span>
           Todos
-        </div>
-        <div class="nav-item" data-view="goals">
+        </button>
+        <button type="button" class="nav-item" data-view="goals">
           <span class="nav-icon" data-lucide="target"></span>
           Goals
-        </div>
-        <div class="nav-item" data-view="notes">
+        </button>
+        <button type="button" class="nav-item" data-view="notes">
           <span class="nav-icon" data-lucide="file-text"></span>
           Notes
-        </div>
-        <div class="nav-item" data-view="stats">
+        </button>
+        <button type="button" class="nav-item" data-view="stats">
           <span class="nav-icon" data-lucide="bar-chart-2"></span>
           Stats
-        </div>
-        <div class="nav-item" data-view="storage">
+        </button>
+        <button type="button" class="nav-item" data-view="storage">
           <span class="nav-icon" data-lucide="hard-drive"></span>
           Storage
-        </div>
+        </button>
       </nav>
 
       <div class="sidebar-bottom">
@@ -88,7 +88,7 @@
     <!-- Main content -->
     <main id="main">
       <header id="header">
-        <button class="btn-icon" id="hamburger-btn" style="display:none;margin-right:8px">
+        <button class="btn-icon" id="hamburger-btn" aria-label="Menu">
           <span data-lucide="menu"></span>
         </button>
         <h1 class="page-title">Dashboard</h1>

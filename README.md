@@ -36,3 +36,7 @@ Data is saved in your own Drive as `command-centre-data.json`.
 Just open `index.html` in any browser — no build step or server needed.
 
 > **Note:** Google Drive sync requires serving over HTTPS (GitHub Pages works perfectly).
+
+## Tests
+
+`node --test` checks sync between two devices, saved dates and HTML escaping. It needs Node 22.7 or newer and nothing else.

@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatDuration, formatDate, escapeHtml, openModal, closeModal, generateId, showToast } from '../utils.js';
+import { formatDuration, formatDate, escapeHtml, openModal, closeModal, showToast, parseDateInput, toDateInput, startOfDay } from '../utils.js';
 
 let currentFilter = 'all';
 let currentSort = 'created';
@@ -66,21 +66,24 @@ export function renderTodos() {
 }
 
 function renderTodoItem(t, activeTimer) {
+  const id = escapeHtml(t.id);
+  const priority = escapeHtml(t.priority);
   const isActive = activeTimer?.todoId === t.id;
   const elapsed = isActive ? Date.now() - activeTimer.startTime : 0;
   const totalDisplay = t.totalTime + elapsed;
-  const isOverdue = t.dueDate && !t.completed && Date.now() > t.dueDate;
+  const isOverdue = t.dueDate && !t.completed && t.dueDate < startOfDay();
 
   return `
-    <div class="todo-item ${t.completed ? 'completed' : ''}" data-id="${t.id}">
-      <div class="todo-checkbox ${t.completed ? 'checked' : ''}" data-action="toggle" data-id="${t.id}">
+    <div class="todo-item ${t.completed ? 'completed' : ''}" data-id="${id}">
+      <button type="button" class="todo-checkbox ${t.completed ? 'checked' : ''}" id="toggle-${id}" data-action="toggle" data-id="${id}"
+        role="checkbox" aria-checked="${!!t.completed}" aria-label="Done: ${escapeHtml(t.title)}">
         ${t.completed ? `<i data-lucide="check" style="width:12px;height:12px"></i>` : ''}
-      </div>
+      </button>
       <div style="flex:1;min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <div class="todo-title" style="${t.completed?'text-decoration:line-through;color:var(--text-muted)':''}">${escapeHtml(t.title)}</div>
-          <div class="priority-indicator ${t.priority}"></div>
-          <span class="badge badge-${t.priority}">${t.priority}</span>
+          <div class="priority-indicator ${priority}"></div>
+          <span class="badge badge-${priority}">${priority}</span>
           ${t.tags.map(tag=>`<span class="badge badge-tag">${escapeHtml(tag)}</span>`).join('')}
         </div>
         ${t.description ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:3px">${escapeHtml(t.description)}</div>` : ''}
@@ -89,16 +92,16 @@ function renderTodoItem(t, activeTimer) {
         </div>` : ''}
       </div>
       ${totalDisplay > 0 || isActive ? `
-        <span class="todo-timer ${isActive?'running':''}" id="timer-display-${t.id}">${formatDuration(totalDisplay)}</span>
+        <span class="todo-timer ${isActive?'running':''}" id="timer-display-${id}">${formatDuration(totalDisplay)}</span>
       ` : ''}
       <div class="todo-actions">
-        <button class="btn-icon timer-btn ${isActive?'running':''}" title="${isActive?'Stop timer':'Start timer'}" data-action="timer" data-id="${t.id}">
+        <button class="btn-icon timer-btn ${isActive?'running':''}" title="${isActive?'Stop timer':'Start timer'}" data-action="timer" data-id="${id}">
           <i data-lucide="${isActive?'square':'play'}"></i>
         </button>
-        <button class="btn-icon" title="Edit" data-action="edit" data-id="${t.id}">
+        <button class="btn-icon" title="Edit" data-action="edit" data-id="${id}">
           <i data-lucide="pencil"></i>
         </button>
-        <button class="btn-icon" title="Delete" data-action="delete" data-id="${t.id}" style="color:var(--red)">
+        <button class="btn-icon" title="Delete" data-action="delete" data-id="${id}" style="color:var(--red)">
           <i data-lucide="trash-2"></i>
         </button>
       </div>
@@ -213,7 +216,7 @@ function openAddTodoModal(rerender) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">Add Task</h2>
-      <button class="btn-icon" onclick="closeModal()"><i data-lucide="x"></i></button>
+      <button class="btn-icon" onclick="dismissModal()"><i data-lucide="x"></i></button>
     </div>
     <div class="form-group">
       <label class="form-label">Title *</label>
@@ -242,7 +245,7 @@ function openAddTodoModal(rerender) {
       <input id="todo-tags" class="input" type="text" placeholder="work, design, urgent">
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-secondary" onclick="dismissModal()">Cancel</button>
       <button class="btn btn-primary" id="save-todo-btn">Add Task</button>
     </div>
   `);
@@ -262,7 +265,7 @@ function openAddTodoModal(rerender) {
       description: document.getElementById('todo-desc').value.trim(),
       priority: document.getElementById('todo-priority').value,
       tags,
-      dueDate: dueStr ? new Date(dueStr).getTime() : null
+      dueDate: parseDateInput(dueStr)
     });
     closeModal();
     rerender();
@@ -273,11 +276,11 @@ function openAddTodoModal(rerender) {
 function openEditTodoModal(id, rerender) {
   const todo = store.data.todos.find(t => t.id === id);
   if (!todo) return;
-  const dueDateStr = todo.dueDate ? new Date(todo.dueDate).toISOString().split('T')[0] : '';
+  const dueDateStr = toDateInput(todo.dueDate);
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">Edit Task</h2>
-      <button class="btn-icon" onclick="closeModal()"><i data-lucide="x"></i></button>
+      <button class="btn-icon" onclick="dismissModal()"><i data-lucide="x"></i></button>
     </div>
     <div class="form-group">
       <label class="form-label">Title *</label>
@@ -303,10 +306,10 @@ function openEditTodoModal(id, rerender) {
     </div>
     <div class="form-group">
       <label class="form-label">Tags (comma separated)</label>
-      <input id="todo-tags" class="input" type="text" value="${todo.tags.join(', ')}">
+      <input id="todo-tags" class="input" type="text" value="${escapeHtml(todo.tags.join(', '))}">
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-secondary" onclick="dismissModal()">Cancel</button>
       <button class="btn btn-primary" id="save-todo-btn">Save Changes</button>
     </div>
   `);
@@ -322,7 +325,7 @@ function openEditTodoModal(id, rerender) {
       description: document.getElementById('todo-desc').value.trim(),
       priority: document.getElementById('todo-priority').value,
       tags,
-      dueDate: dueStr ? new Date(dueStr).getTime() : null
+      dueDate: parseDateInput(dueStr)
     });
     closeModal();
     rerender();
@@ -334,5 +337,3 @@ function openEditTodoModal(id, rerender) {
 export function unmountTodos() {
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
 }
-
-window.closeModal = closeModal;
